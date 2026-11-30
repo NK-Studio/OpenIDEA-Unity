@@ -9,7 +9,7 @@ Unity에서 OpenIDEA를 외부 스크립트 에디터로 쓰게 해 주는 패�
   - Windows: `%LOCALAPPDATA%\OpenIDEA`, `%LOCALAPPDATA%\Programs\OpenIDEA`, `%ProgramFiles%\OpenIDEA`, `PATH`
   - Linux: `/usr/bin`, `/usr/local/bin`, `/opt/OpenIDEA`, `~/.local/bin`, `PATH`
   - 다른 위치는 목록의 **Browse...**로 지정합니다.
-- OpenIDEA가 선택되어 있으면 `.sln` / `.csproj`를 생성·갱신합니다(Rider 패키지와 같은 옵션).
+- OpenIDEA가 선택되어 있으면 `.sln` / `.csproj`를 생성·갱신합니다(Rider 패키지와 같은 옵션). `.csproj`는 SDK 형식(`Microsoft.NET.Sdk`)이라 csharp-ls와 마이크로소프트 Roslyn 언어 서버 모두 읽을 수 있습니다. 읽으려면 .NET SDK가 필요합니다.
 - 스크립트 더블클릭, 콘솔 로그 클릭, **Assets > Open C# Project**를 OpenIDEA CLI로 전달합니다.
   `openidea --cli <프로젝트 폴더> --line <n> --column <n> <파일>`
 - `.shader` `.hlsl` `.hlsli` `.cginc` `.compute` 같은 셰이더 파일도 OpenIDEA로 엽니다.
