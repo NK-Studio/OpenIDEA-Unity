@@ -72,7 +72,7 @@ impl<'a> Doc<'a> {
     }
 
     /// Code lexemes of the ShaderLab level (outside every HLSL block).
-    fn shaderlab_code(&self) -> Vec<Lexeme> {
+    pub fn shaderlab_code(&self) -> Vec<Lexeme> {
         self.lexemes
             .iter()
             .copied()

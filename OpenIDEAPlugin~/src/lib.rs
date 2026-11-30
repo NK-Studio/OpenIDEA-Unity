@@ -11,17 +11,19 @@
 mod analysis;
 mod data;
 mod features;
+mod format;
 mod includes;
 mod lexer;
+mod tags;
 
 use analysis::{Doc, Lang};
 use features::Ctx;
 use includes::{Fs, Index};
 use openidea_plugin::hover::{Hover, HoverProvider};
-use openidea_plugin::language_features::{DocumentLink, LanguageFeatures};
+use openidea_plugin::language_features::{DocumentLink, FormatOptions, LanguageFeatures};
 use openidea_plugin::providers::{CompletionItem, Document, Providers};
 use openidea_plugin::syntax::{Fold, Symbol, SyntaxProvider, Token};
-use openidea_plugin::{Error, FileKind, Invocation, Location, Plugin, Position, Project, host, register_plugin};
+use openidea_plugin::{Error, FileKind, Invocation, Location, Plugin, Position, Project, Range, TextEdit, host, register_plugin, text};
 
 #[derive(Default)]
 pub struct UnityShaders {
@@ -109,6 +111,19 @@ impl HoverProvider for UnityShaders {
 }
 
 impl LanguageFeatures for UnityShaders {
+    fn format(&mut self, doc: &Document, range: Option<Range>, options: FormatOptions) -> Result<Vec<TextEdit>, Error> {
+        let parsed = Doc::new(&doc.text, Lang::from_id(&doc.language));
+        let options = format::Options { tab_size: (options.tab_size as usize).max(1), insert_spaces: options.insert_spaces };
+        let lines = range.map(|r| r.start.line..r.end.line);
+        Ok(format::format(&parsed, options, lines)
+            .into_iter()
+            .map(|e| TextEdit {
+                range: Range { start: text::position(&doc.text, e.range.start), end: text::position(&doc.text, e.range.end) },
+                text: e.text,
+            })
+            .collect())
+    }
+
     fn document_links(&mut self, doc: &Document) -> Vec<DocumentLink> {
         with_doc(&mut self.index, doc, |d, idx, ctx| features::document_links(d, idx, ctx))
             .into_iter()

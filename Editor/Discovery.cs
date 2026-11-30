@@ -69,7 +69,7 @@ namespace Packages.OpenIdea.Editor
 
     private static IEnumerable<string> CandidatePaths()
     {
-      var home = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+      var home = FileSystemUtil.HomeDirectory;
       switch (SystemInfo.operatingSystemFamily)
       {
         case OperatingSystemFamily.MacOSX:

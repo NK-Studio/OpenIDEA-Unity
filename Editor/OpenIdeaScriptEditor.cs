@@ -92,6 +92,7 @@ namespace Packages.OpenIdea.Editor
 
       OpenIdeaProjectSettings.EnsureUnityAssetsScopeOnce(ProjectDirectory);
       OpenIdeaShaderPlugin.EnsureLinked();
+      OpenIdeaProjectSettings.EnsurePluginFormattersOnce(ProjectDirectory);
     }
 
     private static string ProjectDirectory => ((ProjectGeneration.ProjectGeneration)s_ProjectGeneration).ProjectDirectory;
@@ -142,6 +143,20 @@ namespace Packages.OpenIdea.Editor
 
       EditorGUILayout.Space();
       OpenIdeaShaderPlugin.OnGUI();
+
+      EditorGUI.indentLevel++;
+      var formatterRect = EditorGUI.IndentedRect(EditorGUILayout.GetControlRect());
+      formatterRect.width = 252;
+      if (GUI.Button(formatterRect, new GUIContent("Use it as the shader formatter",
+            "Picks Unity Shaders for ShaderLab and HLSL in .openidea/settings.toml (languages.pluginFormatters), " +
+            "so Reformat Code works on shaders. Languages that already have a formatter keep it. Reopen the project in OpenIDEA afterwards.")))
+      {
+        var added = OpenIdeaProjectSettings.AddPluginFormatters(ProjectDirectory);
+        Debug.Log(added
+          ? "[OpenIDEA] Unity Shaders is now the ShaderLab / HLSL formatter in .openidea/settings.toml. Reopen the project in OpenIDEA to use it."
+          : "[OpenIDEA] .openidea/settings.toml already names a formatter for ShaderLab and HLSL (or writes languages in a form this button does not edit).");
+      }
+      EditorGUI.indentLevel--;
     }
 
     private static void SettingsButton(ProjectGenerationFlag preference, string guiMessage, string toolTip)

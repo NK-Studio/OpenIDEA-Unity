@@ -3,6 +3,7 @@
 use crate::analysis::{self, Decl, DeclKind, Doc};
 use crate::data::{self, Entry};
 use crate::includes::{self, ForeignDecl, Fs, Index};
+use crate::tags::{self, Site, Slot};
 use openidea_plugin::providers::{CompletionItem, CompletionKind};
 use openidea_plugin::{Location, Position, Range, text};
 use std::collections::HashSet;
@@ -64,6 +65,27 @@ fn item(label: &str, kind: CompletionKind, detail: Option<&str>, doc: Option<&st
 fn entry_items(out: &mut Vec<CompletionItem>, table: &[Entry], kind: CompletionKind, sort: &str) {
     for e in table {
         out.push(item(e.name, kind, Some(e.signature), Some(e.doc), sort));
+    }
+}
+
+/// Whether `close` already ends a block opened at the caret: it comes after the
+/// caret before any other `open`. Then completing `open` inserts it alone.
+fn closer_follows(doc: &Doc, after: usize, pair: &data::BlockPair) -> bool {
+    doc.lexemes
+        .iter()
+        .filter(|l| l.start >= after && l.kind == crate::lexer::Kind::Ident)
+        .map(|l| l.text(doc.text))
+        .find(|w| *w == pair.open || *w == pair.close)
+        .is_some_and(|w| w == pair.close)
+}
+
+/// The openers of `pairs`: the whole block, or the opener alone when its closer follows.
+fn block_items(out: &mut Vec<CompletionItem>, doc: &Doc, after: usize, pairs: &[data::BlockPair], doc_of: impl Fn(&str) -> Option<&'static str>, sort: &str) {
+    for p in pairs {
+        let mut it = item(p.open, CompletionKind::Snippet, Some(&p.display()), doc_of(p.open), sort);
+        it.insert_text = if closer_follows(doc, after, p) { p.opener_snippet() } else { p.snippet() };
+        it.snippet = true;
+        out.push(it);
     }
 }
 
@@ -148,9 +170,16 @@ pub fn completion(doc: &Doc, at: Position, idx: &mut Index, ctx: &Ctx) -> Vec<Co
                 out.push(item(&d.name, decl_kind(d.kind), Some(&format!("{detail}  ({file})")), None, "1"));
             }
         }
+        let unity_doc = |name: &str| data::find(data::UNITY, name).map(|e| e.doc);
+        block_items(&mut out, doc, word_span.end, data::HLSL_BLOCKS, unity_doc, "2");
+        for p in data::HLSL_BLOCKS {
+            seen.insert(p.open.to_string());
+        }
         for e in data::UNITY {
             if seen.insert(e.name.to_string()) {
-                out.push(item(e.name, CompletionKind::Function, Some(e.signature), Some(e.doc), "2"));
+                // `CBUFFER_END`, `UNITY_MATRIX_M`: no parentheses added after them.
+                let kind = if data::is_function_like(e) { CompletionKind::Function } else { CompletionKind::Constant };
+                out.push(item(e.name, kind, Some(e.signature), Some(e.doc), "2"));
             }
         }
         for e in data::INTRINSICS.iter().filter(|e| !e.signature.contains('.')) {
@@ -166,6 +195,12 @@ pub fn completion(doc: &Doc, at: Position, idx: &mut Index, ctx: &Ctx) -> Vec<Co
     }
 
     // ShaderLab.
+    if let Some(site) = tags::site(doc, offset, word_span.clone()) {
+        return tag_items(doc, &site);
+    }
+    if let Some(t) = tags::texture_default(doc, offset, word_span.clone()) {
+        return texture_items(doc, &t);
+    }
     if before_word.ends_with('[') {
         for a in data::PROPERTY_ATTRIBUTES {
             out.push(item(a, CompletionKind::Property, Some("property attribute"), None, "0"));
@@ -180,11 +215,14 @@ pub fn completion(doc: &Doc, at: Position, idx: &mut Index, ctx: &Ctx) -> Vec<Co
             out.push(item(t, CompletionKind::TypeParameter, Some("property type"), None, "0"));
         }
     }
-    for e in data::SHADERLAB_DOCS {
+    let shaderlab_doc = |name: &str| data::find(data::SHADERLAB_DOCS, name).map(|e| e.doc);
+    block_items(&mut out, doc, word_span.end, data::SHADERLAB_BLOCKS, shaderlab_doc, "1");
+    let is_block = |name: &str| data::SHADERLAB_BLOCKS.iter().any(|p| p.open == name);
+    for e in data::SHADERLAB_DOCS.iter().filter(|e| !is_block(e.name)) {
         out.push(item(e.name, CompletionKind::Keyword, Some(e.signature), Some(e.doc), "1"));
     }
     for k in data::SHADERLAB_KEYWORDS.iter().chain(data::SHADERLAB_COMMANDS) {
-        if data::find(data::SHADERLAB_DOCS, k).is_none() {
+        if data::find(data::SHADERLAB_DOCS, k).is_none() && !is_block(k) {
             out.push(item(k, CompletionKind::Keyword, None, None, "2"));
         }
     }
@@ -196,6 +234,127 @@ pub fn completion(doc: &Doc, at: Position, idx: &mut Index, ctx: &Ctx) -> Vec<Co
         out.push(item(&d.name, CompletionKind::Property, d.detail.as_deref(), None, "4"));
     }
     out
+}
+
+fn tag_scope(scope: data::TagScope) -> &'static str {
+    match scope {
+        data::TagScope::SubShader => "SubShader tag",
+        data::TagScope::Pass => "Pass tag",
+        data::TagScope::Both => "SubShader / Pass tag",
+    }
+}
+
+fn tag_doc(t: &data::TagDef) -> String {
+    let values: Vec<String> = t.values.iter().map(|v| format!("`{}`", v.name)).collect();
+    format!("{}\n\nValues: {}", t.doc, values.join(", "))
+}
+
+fn value_doc(key: &str, v: &Entry) -> String {
+    let doc = match (key, v.signature) {
+        ("Queue", n) => format!("Render queue {n}. {}", v.doc),
+        (_, "") => v.doc.to_string(),
+        (_, p) => format!("{} ({p})", v.doc),
+    };
+    format!("`\"{key}\" = \"{}\"`\n\n{doc}", v.name)
+}
+
+/// Keys of a `Tags` block (this block's scope first, keys already set left out),
+/// or the values of the key before `=` (the shader's pipeline first).
+fn tag_items(doc: &Doc, site: &Site) -> Vec<CompletionItem> {
+    let replace = Some(to_range(doc.text, &site.replace));
+    let mut out = Vec::new();
+    match &site.slot {
+        Slot::Key => {
+            for (i, t) in data::TAGS.iter().enumerate() {
+                if site.used.iter().any(|u| u == t.name) {
+                    continue;
+                }
+                let rank = match (t.scope, site.in_pass) {
+                    (data::TagScope::Pass, true) | (data::TagScope::SubShader, false) => 0,
+                    (data::TagScope::Both, _) => 1,
+                    _ => 2,
+                };
+                let mut it = item(t.name, CompletionKind::Property, Some(tag_scope(t.scope)), Some(&tag_doc(t)), "");
+                it.sort_text = Some(format!("{rank}{i:03}"));
+                it.replace = replace;
+                if site.assigned {
+                    it.insert_text = format!("\"{}\"", t.name);
+                } else {
+                    it.insert_text = format!("\"{}\" = \"$1\"", t.name);
+                    it.snippet = true;
+                }
+                out.push(it);
+            }
+        }
+        Slot::Value(key) => {
+            let Some(t) = data::find_tag(key) else { return out };
+            let active = tags::pipeline(doc);
+            for (i, v) in t.values.iter().enumerate() {
+                let rank = match active {
+                    Some(p) if v.signature.contains(p) => 0,
+                    Some(_) if ["URP", "Built-in", "HDRP"].iter().any(|p| v.signature.contains(p)) => 2,
+                    _ => 1,
+                };
+                let detail = match (key.as_str(), v.signature) {
+                    ("Queue", n) => Some(format!("= {n}")),
+                    (_, "") => None,
+                    (_, p) => Some(p.to_string()),
+                };
+                let mut it = item(v.name, CompletionKind::EnumMember, detail.as_deref(), Some(&value_doc(key, v)), "");
+                it.sort_text = Some(format!("{rank}{i:03}"));
+                it.replace = replace;
+                it.insert_text = format!("\"{}\"", v.name);
+                out.push(it);
+            }
+        }
+    }
+    out
+}
+
+fn texture_doc(t: &Entry) -> String {
+    format!("`\"{}\"` \u{2014} built-in default texture ({})\n\n{}", t.name, t.signature, t.doc)
+}
+
+/// The built-in default textures for a `2D` property's value; `{}` added when missing.
+/// Cube, 3D and array textures have no named defaults (Unity uses gray).
+fn texture_items(doc: &Doc, t: &tags::TextureDefault) -> Vec<CompletionItem> {
+    if t.ty != "2D" {
+        return Vec::new();
+    }
+    let replace = Some(to_range(doc.text, &t.replace));
+    data::DEFAULT_TEXTURES
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let mut it = item(e.name, CompletionKind::Value, Some(e.signature), Some(&texture_doc(e)), "");
+            it.sort_text = Some(format!("{i:03}"));
+            it.replace = replace;
+            it.insert_text = if t.braces { format!("\"{}\"", e.name) } else { format!("\"{}\" {{}}", e.name) };
+            it
+        })
+        .collect()
+}
+
+/// Hover on a key or value string of a `Tags` block.
+fn tag_hover(doc: &Doc, offset: usize) -> Option<(String, Range)> {
+    let site = tags::site(doc, offset, offset..offset)?;
+    if doc.text.as_bytes().get(site.replace.start) != Some(&b'"') {
+        return None;
+    }
+    let range = to_range(doc.text, &site.replace);
+    match &site.slot {
+        Slot::Key => {
+            let t = data::find_tag(&site.typed)?;
+            Some((format!("`\"{}\"` \u{2014} {}\n\n{}", t.name, tag_scope(t.scope), tag_doc(t)), range))
+        }
+        Slot::Value(key) => {
+            let t = data::find_tag(key)?;
+            // `"Geometry+1"`: the queue without its offset.
+            let name = site.typed.split(['+', '-']).next().unwrap_or_default();
+            let v = t.values.iter().find(|v| v.name == name)?;
+            Some((value_doc(key, v), range))
+        }
+    }
 }
 
 // --- hover -----------------------------------------------------------------------
@@ -233,6 +392,15 @@ pub fn hover(doc: &Doc, at: Position, idx: &mut Index, ctx: &Ctx) -> Option<(Str
             (None, Some(d)) => Some((decl_markdown(d.kind, &d.name, d.detail.as_deref(), Some(&d)), range)),
             (None, None) => None,
         };
+    }
+    if let Some(found) = tag_hover(doc, offset) {
+        return Some(found);
+    }
+    if let Some(t) = tags::texture_default(doc, offset, offset..offset)
+        && doc.text.as_bytes().get(t.replace.start) == Some(&b'"')
+        && let Some(e) = data::find(data::DEFAULT_TEXTURES, &t.typed)
+    {
+        return Some((texture_doc(e), to_range(text, &t.replace)));
     }
     if let Some(e) = data::find(data::SHADERLAB_DOCS, word) {
         return Some((markdown(e.signature, e.doc), range));
@@ -403,6 +571,115 @@ mod tests {
         assert!(!shaderlab.iter().any(|l| l == "saturate"));
         let pragma = labels(pos("vertex vert"), &mut idx);
         assert!(pragma.iter().any(|l| l == "multi_compile_instancing"));
+    }
+
+    #[test]
+    fn tag_completion_and_hover() {
+        let fs = fs();
+        let mut idx = Index::default();
+        let src = "Shader \"T\" { SubShader {\n Tags { \"RenderPipeline\" = \"UniversalPipeline\" \"RenderType\" = \"Opa\" \"\" }\n Pass { Tags { \"LightMode\" = \"\" } }\n } }";
+        let doc = Doc::new(src, Lang::ShaderLab);
+        let complete = |at: usize, idx: &mut Index| completion(&doc, text::position(src, at), idx, &ctx(&fs));
+
+        // A value: only that key's values, replacing the whole string.
+        let opa = src.find("Opa").unwrap() + 3;
+        let items = complete(opa, &mut idx);
+        let labels: Vec<_> = items.iter().map(|i| i.label.as_str()).collect();
+        assert!(labels.contains(&"Opaque") && labels.contains(&"TransparentCutout"), "{labels:?}");
+        assert!(!labels.contains(&"ZWrite"));
+        let opaque = items.iter().find(|i| i.label == "Opaque").unwrap();
+        assert_eq!(opaque.insert_text, "\"Opaque\"");
+        let r = opaque.replace.unwrap();
+        assert_eq!(&src[text::offset(src, r.start).unwrap()..text::offset(src, r.end).unwrap()], "\"Opa\"");
+
+        // The next key: keys already set left out, SubShader tags first, `= ""` added.
+        let key = src.find("\"\" }").unwrap() + 1;
+        let items = complete(key, &mut idx);
+        assert!(!items.iter().any(|i| i.label == "RenderType" || i.label == "RenderPipeline"));
+        let queue = items.iter().find(|i| i.label == "Queue").unwrap();
+        let light = items.iter().find(|i| i.label == "LightMode").unwrap();
+        assert!(queue.sort_text < light.sort_text);
+        assert!(queue.snippet);
+        assert_eq!(queue.insert_text, "\"Queue\" = \"$1\"");
+
+        // LightMode in a URP shader: URP passes first.
+        let light = src.find("\"LightMode\" = \"").unwrap() + "\"LightMode\" = \"".len();
+        let items = complete(light, &mut idx);
+        let rank = |l: &str| items.iter().find(|i| i.label == l).unwrap().sort_text.clone();
+        assert!(rank("UniversalForward") < rank("ForwardBase"));
+        assert!(rank("ShadowCaster") < rank("ForwardBase"));
+        assert!(items.iter().all(|i| i.kind == Some(CompletionKind::EnumMember)));
+
+        // Hover on a key and on a value.
+        let (md, _) = hover(&doc, text::position(src, src.find("RenderType").unwrap() + 2), &mut idx, &ctx(&fs)).unwrap();
+        assert!(md.contains("SubShader tag") && md.contains("`TransparentCutout`"), "{md}");
+        let (md, _) = hover(&doc, text::position(src, src.find("UniversalPipeline").unwrap() + 2), &mut idx, &ctx(&fs)).unwrap();
+        assert!(md.contains("Universal Render Pipeline"), "{md}");
+        let queued = "Shader \"T\" { SubShader { Tags { \"Queue\" = \"Geometry+1\" } } }";
+        let qdoc = Doc::new(queued, Lang::ShaderLab);
+        let (md, _) = hover(&qdoc, text::position(queued, queued.find("Geometry").unwrap() + 2), &mut idx, &ctx(&fs)).unwrap();
+        assert!(md.contains("2000"), "{md}");
+    }
+
+    #[test]
+    fn block_macros() {
+        let fs = fs();
+        let mut idx = Index::default();
+        let src = "Shader \"T\" { SubShader { Pass {\n HLSLPROGRAM\n CBUF\n CBUFFER_START\n half4 _A;\n CBUFFER_END\n float4 m = UNITY_MATRIX_M;\n ENDHLSL\n HLSLPR\n } } }";
+        let doc = Doc::new(src, Lang::ShaderLab);
+        let complete = |at: usize, idx: &mut Index| completion(&doc, text::position(src, at), idx, &ctx(&fs));
+        let find = |items: &[CompletionItem], l: &str| items.iter().find(|i| i.label == l).cloned().unwrap();
+
+        // No CBUFFER_END before the next CBUFFER_START: the whole block.
+        let items = complete(src.find("CBUF\n").unwrap() + 4, &mut idx);
+        let cb = find(&items, "CBUFFER_START");
+        assert!(cb.snippet);
+        assert_eq!(cb.insert_text, "CBUFFER_START(${1:UnityPerMaterial})\n\t$0\nCBUFFER_END");
+        assert_eq!(items.iter().filter(|i| i.label == "CBUFFER_START").count(), 1);
+        let inst = find(&items, "UNITY_INSTANCING_BUFFER_START");
+        assert_eq!(inst.insert_text, "UNITY_INSTANCING_BUFFER_START(${1:Props})\n\t$0\nUNITY_INSTANCING_BUFFER_END(${1:Props})");
+        // Object-like macros are constants (no parentheses added), function-like ones functions.
+        assert_eq!(find(&items, "CBUFFER_END").kind, Some(CompletionKind::Constant));
+        assert_eq!(find(&items, "UNITY_MATRIX_M").kind, Some(CompletionKind::Constant));
+        assert_eq!(find(&items, "TEXTURE2D").kind, Some(CompletionKind::Function));
+
+        // Retyping an opener whose closer follows: the opener alone.
+        let items = complete(src.find("CBUFFER_START\n").unwrap() + 13, &mut idx);
+        assert_eq!(find(&items, "CBUFFER_START").insert_text, "CBUFFER_START(${1:UnityPerMaterial})");
+
+        // ShaderLab: HLSLPROGRAM ... ENDHLSL.
+        let items = complete(src.find("HLSLPR\n").unwrap() + 6, &mut idx);
+        let hp = find(&items, "HLSLPROGRAM");
+        assert_eq!(hp.insert_text, "HLSLPROGRAM\n\t$0\nENDHLSL");
+        assert_eq!(items.iter().filter(|i| i.label == "HLSLPROGRAM").count(), 1);
+    }
+
+    #[test]
+    fn texture_default_values() {
+        let fs = fs();
+        let mut idx = Index::default();
+        let src = "Shader \"T\" { Properties {\n _BaseMap (\"Base\", 2D) = \"wh\" {}\n _BumpMap (\"Normal\", 2D) = bu\n _Cube (\"Cube\", Cube) = \"\" {}\n } }";
+        let doc = Doc::new(src, Lang::ShaderLab);
+        let complete = |at: usize, idx: &mut Index| completion(&doc, text::position(src, at), idx, &ctx(&fs));
+
+        let items = complete(src.find("wh\"").unwrap() + 2, &mut idx);
+        let labels: Vec<_> = items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(labels, ["white", "black", "gray", "grey", "linearGray", "linearGrey", "bump", "red"]);
+        let white = &items[0];
+        assert_eq!(white.insert_text, "\"white\"");
+        let r = white.replace.unwrap();
+        assert_eq!(&src[text::offset(src, r.start).unwrap()..text::offset(src, r.end).unwrap()], "\"wh\"");
+
+        // Unquoted, without `{}`: both added.
+        let items = complete(src.find("bu\n").unwrap() + 2, &mut idx);
+        assert_eq!(items.iter().find(|i| i.label == "bump").unwrap().insert_text, "\"bump\" {}");
+        // A cubemap has no named defaults.
+        assert!(complete(src.find("\"\" {}").unwrap() + 1, &mut idx).is_empty());
+
+        let hovered = "Shader \"T\" { Properties { _M (\"M\", 2D) = \"bump\" {} } }";
+        let hdoc = Doc::new(hovered, Lang::ShaderLab);
+        let (md, _) = hover(&hdoc, text::position(hovered, hovered.find("bump").unwrap() + 1), &mut idx, &ctx(&fs)).unwrap();
+        assert!(md.contains("flat normal map"), "{md}");
     }
 
     #[test]

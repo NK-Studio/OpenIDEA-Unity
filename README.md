@@ -26,8 +26,20 @@ OpenIDEA를 외부 에디터로 고르면 이 플러그인 폴더를 OpenIDEA의
 
 - `.shader`(ShaderLab), `.hlsl` `.hlsli` `.cginc` `.compute` 인식과 하이라이트(`HLSLPROGRAM`/`CGPROGRAM` 블록 포함)
 - 구조 보기·브레드크럼, 접기, 자동완성, 호버(HLSL 내장 함수, Unity/URP 셰이더 라이브러리)
+- 포맷팅(Reformat Code): 들여쓰기·쉼표와 `=` 공백·빈 줄·줄 끝 공백
 - 선언으로 이동: `#include "Packages/..."`를 `Library/PackageCache`까지 따라감
 - URP 셰이더 스니펫과 새 파일 템플릿
+
+셰이더 언어에는 언어 서버가 없어서, OpenIDEA는 언어별로 플러그인 포맷터를 골라 둬야만 Reformat Code를 할 수 있습니다.
+그래서 플러그인이 연결되면 프로젝트의 `.openidea/settings.toml`에 한 번 아래 설정을 넣습니다(이미 고른 언어는 그대로 둠).
+OpenIDEA는 이 파일을 프로젝트를 열 때만 읽으므로, 열려 있었다면 프로젝트를 다시 엽니다.
+OpenIDEA에서 바꾸거나 지운 뒤에는 다시 넣지 않으며, Preferences > External Tools의 **Use it as the shader formatter** 버튼으로 다시 넣을 수 있습니다.
+
+```toml
+[languages.pluginFormatters]
+shaderlab = "nk-studio.unity-shaders"
+hlsl = "nk-studio.unity-shaders"
+```
 
 **Preferences > External Tools**의 버튼으로 연결을 해제하거나 다시 연결할 수 있습니다. 자세한 내용은 [OpenIDEAPlugin~/README.md](OpenIDEAPlugin~/README.md)를 보세요.
 

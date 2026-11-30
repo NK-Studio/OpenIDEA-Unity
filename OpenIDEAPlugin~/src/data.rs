@@ -44,6 +44,21 @@ pub const PROPERTY_TYPES: &[&str] = &[
     "Range", "Float", "Int", "Integer", "Color", "Vector", "2D", "2DArray", "3D", "Cube", "CubeArray", "Any",
 ];
 
+/// Property types whose default is a texture name: `= "white" {}`.
+pub const TEXTURE_PROPERTY_TYPES: &[&str] = &["2D", "2DArray", "3D", "Cube", "CubeArray", "Any"];
+
+/// Unity's built-in default textures, for a `2D` property's default value.
+pub const DEFAULT_TEXTURES: &[Entry] = &[
+    e("white", "RGBA 1, 1, 1, 1", "White: neutral for a texture multiplied in (albedo, masks)."),
+    e("black", "RGB 0, 0, 0", "Black: neutral for a texture added in (emission, detail added)."),
+    e("gray", "RGBA 0.5, 0.5, 0.5, 0.5", "Gray, 0.5 in sRGB."),
+    e("grey", "RGBA 0.5, 0.5, 0.5, 0.5", "Same as `gray`."),
+    e("linearGray", "linear 0.5", "Gray that is 0.5 in linear space (about 0.73 in sRGB): neutral for linear data."),
+    e("linearGrey", "linear 0.5", "Same as `linearGray`."),
+    e("bump", "RGBA 0.5, 0.5, 1, 0.5", "A flat normal map: the default for normal map properties (`[Normal]`)."),
+    e("red", "RGBA 1, 0, 0, 1", "Red."),
+];
+
 /// Material property attributes (`[HDR]`, ...).
 pub const PROPERTY_ATTRIBUTES: &[&str] = &[
     "HDR", "Gamma", "HideInInspector", "MainTexture", "MainColor", "NoScaleOffset", "Normal",
@@ -377,6 +392,10 @@ pub const UNITY: &[Entry] = &[
     e("UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX", "UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input)", "Sets the eye index in the fragment shader."),
     e("UNITY_INSTANCING_BUFFER_START", "UNITY_INSTANCING_BUFFER_START(Props)", "Starts a per-instance property buffer."),
     e("UNITY_INSTANCING_BUFFER_END", "UNITY_INSTANCING_BUFFER_END(Props)", "Ends a per-instance property buffer."),
+    e("UNITY_DOTS_INSTANCING_START", "UNITY_DOTS_INSTANCING_START(MaterialPropertyMetadata)", "DOTS instancing (Entities Graphics, BatchRendererGroup): starts the per-instance property overrides; use inside `#ifdef UNITY_DOTS_INSTANCING_ENABLED`."),
+    e("UNITY_DOTS_INSTANCING_END", "UNITY_DOTS_INSTANCING_END(MaterialPropertyMetadata)", "Ends the DOTS instanced property overrides."),
+    e("UNITY_DOTS_INSTANCED_PROP", "UNITY_DOTS_INSTANCED_PROP(type, name)", "Declares a property that DOTS instancing can override per instance."),
+    e("UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT", "UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(type, var)", "Reads a DOTS instanced property: the per-instance override, else the material's value."),
     e("UNITY_DEFINE_INSTANCED_PROP", "UNITY_DEFINE_INSTANCED_PROP(type, name)", "Declares a per-instance property."),
     e("UNITY_ACCESS_INSTANCED_PROP", "UNITY_ACCESS_INSTANCED_PROP(Props, name)", "Reads a per-instance property."),
     e("UNITY_BRANCH", "UNITY_BRANCH", "[branch] attribute where supported."),
@@ -445,6 +464,250 @@ pub const COMMON_INCLUDES: &[&str] = &[
     "UnityPBSLighting.cginc",
 ];
 
+// --- ShaderLab tags -------------------------------------------------------------------
+
+/// Where a tag belongs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagScope {
+    SubShader,
+    Pass,
+    /// Read on either (URP's `UniversalMaterialType`).
+    Both,
+}
+
+/// A `Tags { "Key" = "Value" }` key and its known values. A value's `signature`
+/// names the render pipelines that read it (`URP`, `Built-in`, `HDRP`).
+pub struct TagDef {
+    pub name: &'static str,
+    pub scope: TagScope,
+    pub doc: &'static str,
+    pub values: &'static [Entry],
+}
+
+const BOOL_VALUES: &[Entry] = &[e("True", "", "Enabled."), e("False", "", "Disabled (the default).")];
+
+pub const TAGS: &[TagDef] = &[
+    TagDef {
+        name: "RenderPipeline",
+        scope: TagScope::SubShader,
+        doc: "The render pipeline this SubShader is for. Unity skips a SubShader whose value does not match the active pipeline; without the tag it is compatible with every pipeline.",
+        values: &[
+            e("UniversalPipeline", "URP", "Universal Render Pipeline."),
+            e("HDRenderPipeline", "HDRP", "High Definition Render Pipeline."),
+        ],
+    },
+    TagDef {
+        name: "Queue",
+        scope: TagScope::SubShader,
+        doc: "Render queue: the order objects are drawn in. Add an offset for finer control: `\"Geometry+1\"`, `\"Transparent-10\"`. A material's Render Queue overrides it.",
+        values: &[
+            e("Background", "1000", "Drawn first: skyboxes and backgrounds."),
+            e("Geometry", "2000", "The default: opaque geometry."),
+            e("AlphaTest", "2450", "Alpha-tested (cutout) geometry, after all opaque geometry so its early depth test helps."),
+            e("GeometryLast", "2500", "The last queue treated as opaque; everything up to here is sorted front to back."),
+            e("Transparent", "3000", "After opaque geometry, sorted back to front: alpha-blended materials that do not write depth."),
+            e("Overlay", "4000", "Drawn last: overlays, lens flares."),
+        ],
+    },
+    TagDef {
+        name: "RenderType",
+        scope: TagScope::SubShader,
+        doc: "Classifies the shader for replacement shaders (`Camera.SetReplacementShader`) and the built-in camera depth-normals texture. It does not change how this shader renders.",
+        values: &[
+            e("Opaque", "", "Most shaders: opaque surfaces (normal, self-illuminated, reflective)."),
+            e("Transparent", "", "Semi-transparent, alpha-blended shaders."),
+            e("TransparentCutout", "", "Masked transparency: alpha-tested shaders such as foliage."),
+            e("Background", "", "Skybox shaders."),
+            e("Overlay", "", "GUI texture, halo and flare shaders."),
+            e("TreeOpaque", "Terrain", "Terrain engine tree bark."),
+            e("TreeTransparentCutout", "Terrain", "Terrain engine tree leaves."),
+            e("TreeBillboard", "Terrain", "Terrain engine billboarded trees."),
+            e("Grass", "Terrain", "Terrain engine grass."),
+            e("GrassBillboard", "Terrain", "Terrain engine billboarded grass."),
+        ],
+    },
+    TagDef {
+        name: "LightMode",
+        scope: TagScope::Pass,
+        doc: "Which part of the render pipeline draws this pass. A pass without the tag is `SRPDefaultUnlit` in URP and `Always` in the built-in pipeline.",
+        values: &[
+            e("UniversalForward", "URP", "Forward rendering: the object's geometry and all lights. Also drawn by the Forward+ path; Deferred uses it for transparent objects."),
+            e("UniversalGBuffer", "URP", "Deferred rendering: writes the geometry to the G-buffer without lighting."),
+            e("UniversalForwardOnly", "URP", "Forward only: the object is drawn forward even when the renderer is Deferred (no G-buffer pass needed)."),
+            e("Universal2D", "URP", "2D Renderer: draws the object with the 2D lights."),
+            e("NormalsRendering", "URP", "2D Renderer: writes the sprite's normals for 2D lights."),
+            e("ShadowCaster", "URP · Built-in · HDRP", "Renders the object into shadow maps (depth from the light)."),
+            e("DepthOnly", "URP · HDRP", "Writes only depth, for the depth prepass and the camera depth texture."),
+            e("DepthNormals", "URP", "Writes depth and normals, for the depth-normals prepass (SSAO, decals)."),
+            e("DepthNormalsOnly", "URP", "Writes depth and normals in Deferred, for forward-only materials."),
+            e("Meta", "URP · Built-in", "Not used at runtime: albedo and emission for lightmap baking."),
+            e("MotionVectors", "URP · Built-in · HDRP", "Writes per-object motion vectors."),
+            e("XRMotionVectors", "URP", "Writes motion vectors for XR space warp."),
+            e("SRPDefaultUnlit", "URP", "The default for a pass without LightMode: drawn after UniversalForward, for an extra pass such as an outline."),
+            e("Always", "Built-in", "Always rendered, with no lighting applied."),
+            e("ForwardBase", "Built-in", "Forward rendering: ambient, the main directional light, vertex/SH lights and lightmaps."),
+            e("ForwardAdd", "Built-in", "Forward rendering: additive per-pixel lights, one pass per light."),
+            e("Deferred", "Built-in", "Deferred shading: renders the G-buffer."),
+            e("PrepassBase", "Built-in", "Legacy deferred lighting: renders normals and the specular exponent."),
+            e("PrepassFinal", "Built-in", "Legacy deferred lighting: combines textures, lighting and emission."),
+            e("Vertex", "Built-in", "Legacy vertex lit, when the object is not lightmapped."),
+            e("VertexLMRGBM", "Built-in", "Legacy vertex lit, when the object is lightmapped (RGBM-encoded lightmaps)."),
+            e("VertexLM", "Built-in", "Legacy vertex lit, when the object is lightmapped (double-LDR lightmaps)."),
+            e("Forward", "HDRP", "Forward rendering of the object, with lighting."),
+            e("ForwardOnly", "HDRP", "Forward rendering, also when the camera renders deferred."),
+            e("GBuffer", "HDRP", "Deferred rendering: writes the G-buffer."),
+            e("DepthForwardOnly", "HDRP", "Depth (and normals) for forward-only materials."),
+            e("TransparentDepthPrepass", "HDRP", "Depth of transparent objects before they are drawn."),
+            e("TransparentDepthPostpass", "HDRP", "Depth of transparent objects after they are drawn."),
+            e("TransparentBackface", "HDRP", "Back faces of transparent objects, before their front faces."),
+            e("DistortionVectors", "HDRP", "Distortion vectors for refraction."),
+            e("SceneSelectionPass", "Editor", "Scene view selection outline."),
+            e("Picking", "Editor", "Scene view object picking."),
+        ],
+    },
+    TagDef {
+        name: "UniversalMaterialType",
+        scope: TagScope::Both,
+        doc: "URP Deferred: the lighting model the G-buffer pass's material uses. Without the tag, `Lit`.",
+        values: &[
+            e("Lit", "URP", "Physically based lighting (the default)."),
+            e("SimpleLit", "URP", "Blinn-Phong lighting, like the Simple Lit shader."),
+            e("Unlit", "URP", "No lighting."),
+        ],
+    },
+    TagDef {
+        name: "DisableBatching",
+        scope: TagScope::SubShader,
+        doc: "Stops dynamic batching for objects using this shader: needed when the vertex shader works in object space, which batching changes.",
+        values: &[
+            e("True", "", "Never batch."),
+            e("False", "", "Batch as usual (the default)."),
+            e("LODFading", "", "Do not batch while LOD fading is active (SpeedTree trees)."),
+        ],
+    },
+    TagDef {
+        name: "ForceNoShadowCasting",
+        scope: TagScope::SubShader,
+        doc: "`True`: objects using this SubShader never cast shadows, even with a ShadowCaster pass (for instance a transparent shader that falls back to an opaque one).",
+        values: BOOL_VALUES,
+    },
+    TagDef {
+        name: "IgnoreProjector",
+        scope: TagScope::SubShader,
+        doc: "Built-in pipeline: `True` keeps Projector components from projecting onto the object (usual for transparent shaders).",
+        values: BOOL_VALUES,
+    },
+    TagDef {
+        name: "CanUseSpriteAtlas",
+        scope: TagScope::SubShader,
+        doc: "`False` for a sprite shader that needs the sprite's own texture coordinates: Unity then warns when the sprite is packed into an atlas.",
+        values: &[e("True", "", "The shader works with atlased sprites (the default)."), e("False", "", "The shader needs the sprite's own texture.")],
+    },
+    TagDef {
+        name: "PreviewType",
+        scope: TagScope::SubShader,
+        doc: "The shape the material inspector previews the material on.",
+        values: &[
+            e("Sphere", "", "A sphere (the default)."),
+            e("Plane", "", "A flat plane, for 2D, UI and particle materials."),
+            e("Skybox", "", "A skybox."),
+        ],
+    },
+    TagDef {
+        name: "ShaderModel",
+        scope: TagScope::SubShader,
+        doc: "The shader model the SubShader targets, as URP's own shaders mark it; pair it with `#pragma target`.",
+        values: &[
+            e("2.0", "", "Shader model 2.0."),
+            e("3.0", "", "Shader model 3.0."),
+            e("3.5", "", "Shader model 3.5 (OpenGL ES 3.0)."),
+            e("4.5", "", "Shader model 4.5 (compute shaders, SSBOs)."),
+            e("5.0", "", "Shader model 5.0 (tessellation)."),
+        ],
+    },
+    TagDef {
+        name: "TerrainCompatible",
+        scope: TagScope::SubShader,
+        doc: "URP: marks a shader that can be used as a Terrain's material.",
+        values: BOOL_VALUES,
+    },
+    TagDef {
+        name: "PassFlags",
+        scope: TagScope::Pass,
+        doc: "Built-in pipeline: changes the data the pipeline passes to the pass.",
+        values: &[e("OnlyDirectional", "Built-in", "ForwardBase: only the main directional light, ambient and light probes are passed; SH and vertex lights are not.")],
+    },
+    TagDef {
+        name: "RequireOptions",
+        scope: TagScope::Pass,
+        doc: "Built-in pipeline: the pass is rendered only when these external conditions hold.",
+        values: &[e("SoftVegetation", "Built-in", "Only when Soft Vegetation is on in the Quality settings.")],
+    },
+];
+
+pub fn find_tag(name: &str) -> Option<&'static TagDef> {
+    TAGS.iter().find(|t| t.name == name)
+}
+
+/// A keyword or macro that opens a block another one closes: completing the
+/// opener inserts both.
+pub struct BlockPair {
+    pub open: &'static str,
+    pub close: &'static str,
+    /// The opener's argument (a placeholder); the closer repeats it when `close_arg`.
+    pub arg: Option<&'static str>,
+    pub close_arg: bool,
+}
+
+const fn pair(open: &'static str, close: &'static str, arg: Option<&'static str>, close_arg: bool) -> BlockPair {
+    BlockPair { open, close, arg, close_arg }
+}
+
+/// HLSL macro pairs of Unity's shader libraries.
+pub const HLSL_BLOCKS: &[BlockPair] = &[
+    pair("CBUFFER_START", "CBUFFER_END", Some("UnityPerMaterial"), false),
+    pair("UNITY_INSTANCING_BUFFER_START", "UNITY_INSTANCING_BUFFER_END", Some("Props"), true),
+    pair("UNITY_DOTS_INSTANCING_START", "UNITY_DOTS_INSTANCING_END", Some("MaterialPropertyMetadata"), true),
+];
+
+/// ShaderLab program blocks.
+pub const SHADERLAB_BLOCKS: &[BlockPair] = &[
+    pair("HLSLPROGRAM", "ENDHLSL", None, false),
+    pair("HLSLINCLUDE", "ENDHLSL", None, false),
+    pair("CGPROGRAM", "ENDCG", None, false),
+    pair("CGINCLUDE", "ENDCG", None, false),
+];
+
+impl BlockPair {
+    /// The opener with its argument as a placeholder.
+    pub fn opener_snippet(&self) -> String {
+        match self.arg {
+            Some(a) => format!("{}(${{1:{a}}})", self.open),
+            None => self.open.to_string(),
+        }
+    }
+
+    /// Opener, an indented line for the caret, closer.
+    pub fn snippet(&self) -> String {
+        let close = match (self.arg, self.close_arg) {
+            (Some(a), true) => format!("{}(${{1:{a}}})", self.close),
+            _ => self.close.to_string(),
+        };
+        format!("{}\n\t$0\n{close}", self.opener_snippet())
+    }
+
+    /// How the pair reads, for the completion detail.
+    pub fn display(&self) -> String {
+        let arg = |show: bool| self.arg.filter(|_| show).map(|a| format!("({a})")).unwrap_or_default();
+        format!("{}{} \u{2026} {}{}", self.open, arg(true), self.close, arg(self.close_arg))
+    }
+}
+
+/// Whether `name` (an `Entry` of `UNITY`) is used like a function: `NAME(...)`.
+pub fn is_function_like(e: &Entry) -> bool {
+    e.signature.strip_prefix(e.name).is_some_and(|rest| rest.starts_with('('))
+}
+
 pub fn find<'a>(table: &'a [Entry], name: &str) -> Option<&'a Entry> {
     table.iter().find(|e| e.name == name)
 }
@@ -472,12 +735,26 @@ mod tests {
 
     #[test]
     fn no_duplicate_entries() {
-        for table in [INTRINSICS, UNITY, PRAGMAS, SHADERLAB_DOCS] {
+        for table in [INTRINSICS, UNITY, PRAGMAS, SHADERLAB_DOCS, DEFAULT_TEXTURES] {
             let mut names: Vec<_> = table.iter().map(|e| e.name).collect();
             names.sort_unstable();
             let before = names.len();
             names.dedup();
             assert_eq!(before, names.len());
+        }
+    }
+
+    #[test]
+    fn no_duplicate_tags() {
+        let mut keys: Vec<_> = TAGS.iter().map(|t| t.name).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), TAGS.len());
+        for t in TAGS {
+            let mut values: Vec<_> = t.values.iter().map(|v| v.name).collect();
+            values.sort_unstable();
+            values.dedup();
+            assert_eq!(values.len(), t.values.len(), "{}", t.name);
         }
     }
 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using Packages.OpenIdea.Editor.Util;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace Packages.OpenIdea.Editor
@@ -48,7 +49,7 @@ namespace Packages.OpenIdea.Editor
         if (!string.IsNullOrEmpty(custom))
           return custom;
 
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+        var home = FileSystemUtil.HomeDirectory;
         string dataDir;
         switch (SystemInfo.operatingSystemFamily)
         {

@@ -5,6 +5,21 @@ namespace Packages.OpenIdea.Editor.Util
 {
   internal static class FileSystemUtil
   {
+    /// <summary>
+    /// 사용자 홈 폴더. <c>SpecialFolder.Personal</c>은 Mono에서는 홈이지만 CoreCLR(.NET 8+, Unity 7000)에서는
+    /// macOS/Linux의 <c>~/Documents</c>이므로 쓰지 않는다.
+    /// </summary>
+    public static string HomeDirectory
+    {
+      get
+      {
+        var home = System.Environment.GetEnvironmentVariable("HOME");
+        return string.IsNullOrEmpty(home)
+          ? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile)
+          : home;
+      }
+    }
+
     public static string FileNameWithoutExtension(string path)
     {
       if (string.IsNullOrEmpty(path))

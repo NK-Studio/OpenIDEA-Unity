@@ -33,6 +33,7 @@ namespace Packages.OpenIdea.Editor
     [SerializeField] private long lastWriteTicks;
     [SerializeField] private long manifestJsonLastWriteTicks;
     [SerializeField] private bool unityAssetsScopeAdded;
+    [SerializeField] private bool pluginFormattersAdded;
 
     /// <summary>.openidea/settings.toml에 "Unity Assets" Scope를 넣은 적이 있는지.</summary>
     public bool UnityAssetsScopeAdded
@@ -41,6 +42,17 @@ namespace Packages.OpenIdea.Editor
       set
       {
         unityAssetsScopeAdded = value;
+        Save(true);
+      }
+    }
+
+    /// <summary>.openidea/settings.toml에 ShaderLab·HLSL 플러그인 포맷터를 넣은 적이 있는지.</summary>
+    public bool PluginFormattersAdded
+    {
+      get => pluginFormattersAdded;
+      set
+      {
+        pluginFormattersAdded = value;
         Save(true);
       }
     }
