@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+- C#: 델리게이트를 받는 자리(`renderer.RegisterUIReloadCallback(|)`, `button.clicked += |`)에서 람다·같은 개수의 매개변수를 받는 메서드·새 메서드 자동완성. Unity 패키지가 리플렉션으로 `Library/OpenIDEA/delegates.json`을 만들고(어셈블리가 바뀔 때만, 백그라운드), 플러그인이 메서드 이름으로 찾음.
+- C#: Unity 이벤트 함수 항목을 `OnTriggerEnter(Collider other)`처럼 매개변수와 함께 보여 주고, 같은 이름의 클래스(Visual Scripting 노드 등)보다 위에 정렬.
+- C#: `MonoBehaviour`·`ScriptableObject`·`EditorWindow`·`Editor` 클래스 본문에서 Unity 이벤트 함수(`Awake`, `Update`, `OnTriggerEnter` 등)를 메서드 전체로 자동완성(Unity Shaders 플러그인). csharp-ls는 이름으로 불리는 이 함수들을 알지 못함.
 - CoreCLR(Unity 7000)에서 홈 폴더를 `~/Documents`로 잘못 잡아 Unity Shaders 플러그인이 OpenIDEA에 연결되지 않던 문제 수정(`~/Applications`의 OpenIDEA 탐색도 같은 원인).
 - Unity Shaders 0.2.0: `Tags { }` 안에서 키와 값 자동완성·호버(RenderType, Queue, RenderPipeline, LightMode, UniversalMaterialType 등). 셰이더가 선언한 파이프라인의 값이 먼저 나옴.
 - Unity Shaders: `CBUFFER_START`·`UNITY_INSTANCING_BUFFER_START`·`UNITY_DOTS_INSTANCING_START`와 `HLSLPROGRAM`·`HLSLINCLUDE`·`CGPROGRAM`·`CGINCLUDE`를 고르면 짝이 되는 END까지 함께 넣음(이미 뒤에 END가 있으면 여는 쪽만). DOTS 인스턴싱 매크로 추가.

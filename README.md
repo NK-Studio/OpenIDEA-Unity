@@ -27,6 +27,8 @@ OpenIDEA를 외부 에디터로 고르면 이 플러그인 폴더를 OpenIDEA의
 - `.shader`(ShaderLab), `.hlsl` `.hlsli` `.cginc` `.compute` 인식과 하이라이트(`HLSLPROGRAM`/`CGPROGRAM` 블록 포함)
 - 구조 보기·브레드크럼, 접기, 자동완성, 호버(HLSL 내장 함수, Unity/URP 셰이더 라이브러리)
 - 포맷팅(Reformat Code): 들여쓰기·쉼표와 `=` 공백·빈 줄·줄 끝 공백
+- C#: `MonoBehaviour` 등의 클래스 본문에서 Unity 이벤트 함수(`Awake`, `Update`, `OnTriggerEnter` 등) 자동완성
+- C#: 델리게이트를 받는 인자와 `+=` 뒤에서 람다·메서드·새 메서드 자동완성. 이를 위해 패키지가 `Library/OpenIDEA/delegates.json`을 만듭니다(Unity·프로젝트 어셈블리, 바뀔 때만)
 - 선언으로 이동: `#include "Packages/..."`를 `Library/PackageCache`까지 따라감
 - URP 셰이더 스니펫과 새 파일 템플릿
 

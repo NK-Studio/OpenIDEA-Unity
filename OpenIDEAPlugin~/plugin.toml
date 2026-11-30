@@ -1,15 +1,15 @@
 id = "nk-studio.unity-shaders"
 name = "Unity Shaders"
 version = "0.2.0"
-description = "ShaderLab and HLSL for Unity projects: highlighting (including HLSLPROGRAM / CGPROGRAM blocks), structure view, folding, completion and hover for HLSL intrinsics and Unity / URP shader library functions, go to declaration across #include files (Packages/... resolved through Library/PackageCache) and clickable includes."
+description = "ShaderLab and HLSL for Unity projects: highlighting (including HLSLPROGRAM / CGPROGRAM blocks), structure view, folding, completion and hover for HLSL intrinsics and Unity / URP shader library functions, go to declaration across #include files (Packages/... resolved through Library/PackageCache) and clickable includes. In C#, completes Unity's event functions (Awake, Update, OnTriggerEnter, ...) in MonoBehaviour, ScriptableObject, EditorWindow and Editor classes."
 authors = ["NK-Studio"]
 homepage = "https://github.com/NK-Studio/OpenIDEA-Unity"
 license = "MIT"
-change-notes = "0.2.0 — completion and hover for Tags keys and values (RenderType, Queue, RenderPipeline, LightMode, ...), with the shader's render pipeline first; CBUFFER_START / UNITY_INSTANCING_BUFFER_START / UNITY_DOTS_INSTANCING_START and HLSLPROGRAM / CGPROGRAM complete with their closing END; built-in default textures (white, black, gray, bump, ...) for 2D properties; object-like macros no longer get parentheses. Reformat Code for ShaderLab and HLSL (indentation, comma and = spacing, blank lines; #if / #endif keep their indentation). 0.1.0 — first release: .shader (ShaderLab) and .hlsl / .hlsli / .cginc / .compute detection, highlighting, structure, folding, completion, hover, declarations and include links."
+change-notes = "0.2.0 — C#: completion of Unity event functions (Awake, Update, OnTriggerEnter, ...) as whole methods in MonoBehaviour / ScriptableObject / EditorWindow / Editor classes, leaving out those already declared; where a delegate is expected (`renderer.RegisterUIReloadCallback(|`, `button.clicked += |`), a lambda, the class's methods with as many parameters and a new method, from the delegate index the Unity package writes (Library/OpenIDEA/delegates.json); completion and hover for Tags keys and values (RenderType, Queue, RenderPipeline, LightMode, ...), with the shader's render pipeline first; CBUFFER_START / UNITY_INSTANCING_BUFFER_START / UNITY_DOTS_INSTANCING_START and HLSLPROGRAM / CGPROGRAM complete with their closing END; built-in default textures (white, black, gray, bump, ...) for 2D properties; object-like macros no longer get parentheses. Reformat Code for ShaderLab and HLSL (indentation, comma and = spacing, blank lines; #if / #endif keep their indentation). 0.1.0 — first release: .shader (ShaderLab) and .hlsl / .hlsli / .cginc / .compute detection, highlighting, structure, folding, completion, hover, declarations and include links."
 categories = ["languages", "frameworks"]
 engines.openidea = "^1.4"
 wasm = "dist/plugin.wasm"
-activation = ["on-language:shaderlab", "on-language:hlsl"]
+activation = ["on-language:shaderlab", "on-language:hlsl", "on-language:csharp"]
 
 [capabilities]
 # Reading #include files (inside the project, including Library/PackageCache) for
@@ -25,6 +25,11 @@ path = "languages/hlsl.toml"
 [[contributes.providers]]
 kinds = ["completion", "definition", "hover", "document-links", "formatting"]
 languages = ["shaderlab", "hlsl"]
+
+# C#: Unity's event functions, joined to the language server's completion.
+[[contributes.providers]]
+kinds = ["completion"]
+languages = ["csharp"]
 
 [[contributes.snippets]]
 language = "shaderlab"

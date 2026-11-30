@@ -1,6 +1,6 @@
 # Unity Shaders — OpenIDEA plugin
 
-ShaderLab과 HLSL을 OpenIDEA에서 쓰기 위한 플러그인입니다(`nk-studio.unity-shaders`).
+ShaderLab과 HLSL을 OpenIDEA에서 쓰기 위한 플러그인입니다(`nk-studio.unity-shaders`). C#에서는 Unity 이벤트 함수 자동완성을 더합니다.
 Unity 패키지 `com.openidea.ide.unity`에 들어 있고, OpenIDEA를 외부 에디터로 고르면 자동으로 연결됩니다.
 
 ## 기능
@@ -14,6 +14,8 @@ Unity 패키지 `com.openidea.ide.unity`에 들어 있고, OpenIDEA를 외부 �
 | 호버 | Tags 키·값과 기본 텍스처 설명, HLSL 내장 함수와 Unity/URP 함수 시그니처·설명, 선언된 위치 |
 | 선언으로 이동 | 같은 파일, 그리고 `#include`를 따라간 파일(예: URP `Core.hlsl` → SRP Core `SpaceTransforms.hlsl`). include 경로 위에서는 그 파일로 이동 |
 | 포맷팅 | Reformat Code·선택 영역·저장 시 포맷. 줄은 합치거나 나누지 않고 공백만 고침: `{ }`·괄호·`CBUFFER_START`…`CBUFFER_END` 기준 들여쓰기(`HLSLPROGRAM` 안쪽은 키워드와 같은 깊이, Unity 셰이더와 같음), 쉼표 뒤 한 칸, ShaderLab `=` 양옆 한 칸, 줄 끝 공백 제거, 빈 줄은 최대 2줄, 파일 끝 줄바꿈 하나. `#if`·`#else`·`#endif`는 쓴 자리를 그대로 두고 그 안쪽 코드는 더 들여쓰지 않음. `\`로 이어지는 매크로 줄은 건드리지 않음 |
+| C# Unity 이벤트 함수 | `MonoBehaviour`·`ScriptableObject`·`EditorWindow`·`Editor`를 상속한 클래스 본문에서 `Awake` `Update` `OnTriggerEnter(Collider other)` 같은 이벤트 함수를 메서드 전체(`void 이름(매개변수) { }`)로 자동완성. 이미 선언한 함수는 빼고, `private void`까지 쳤으면 이름부터 넣음. 언어 서버(csharp-ls)의 목록에 더해짐. 다른 클래스(프로젝트의 베이스 클래스 등)를 상속하면 MonoBehaviour로 보고 제안 |
+| C# 델리게이트 인자 | `renderer.RegisterUIReloadCallback(…)` 괄호 안과 `button.clicked +=` 뒤에서 람다(`(panelRenderer, rootElement) => { }`), 매개변수 개수가 같은 클래스의 메서드, 맞는 시그니처의 새 메서드(클래스 끝에 추가)를 맨 위에 제안. 언어 서버가 인자 타입을 플러그인에 알려 주지 않아서 Unity 패키지가 리플렉션으로 만든 `Library/OpenIDEA/delegates.json`(Unity·프로젝트 어셈블리의 델리게이트를 받는 메서드·이벤트)을 메서드 이름으로 찾음. `RegisterCallback<ClickEvent>(`처럼 쓴 타입 인자는 채워 넣음 |
 | 스니펫·새 파일 | URP Unlit 셰이더, Pass, 속성, 구조체, vert/frag, compute 커널 등 |
 
 `#include "Packages/<패키지>/..."`는 Unity가 쓰는 `Library/PackageManager/projectResolution.json`으로

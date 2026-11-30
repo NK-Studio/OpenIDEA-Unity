@@ -93,6 +93,7 @@ namespace Packages.OpenIdea.Editor
       OpenIdeaProjectSettings.EnsureUnityAssetsScopeOnce(ProjectDirectory);
       OpenIdeaShaderPlugin.EnsureLinked();
       OpenIdeaProjectSettings.EnsurePluginFormattersOnce(ProjectDirectory);
+      OpenIdeaDelegateIndex.Refresh(ProjectDirectory);
     }
 
     private static string ProjectDirectory => ((ProjectGeneration.ProjectGeneration)s_ProjectGeneration).ProjectDirectory;

@@ -1,6 +1,8 @@
 //! Unity Shaders for OpenIDEA: ShaderLab (`.shader`) and HLSL (`.hlsl`,
 //! `.hlsli`, `.cginc`, `.compute`, ...) in Unity projects.
 //!
+//! - C#: Unity's event functions (`Awake`, `OnTriggerEnter`, ...) in
+//!   MonoBehaviour / ScriptableObject / EditorWindow / Editor classes.
 //! - `syntax`: highlighting (ShaderLab and the HLSL inside its
 //!   `HLSLPROGRAM` / `CGPROGRAM` blocks), structure view and folding.
 //! - `providers` / `hover` / `language_features`: completion, hover, go to
@@ -9,6 +11,8 @@
 //!   `Library/PackageManager/projectResolution.json`).
 
 mod analysis;
+mod csharp;
+mod delegates;
 mod data;
 mod features;
 mod format;
@@ -28,6 +32,24 @@ use openidea_plugin::{Error, FileKind, Invocation, Location, Plugin, Position, P
 #[derive(Default)]
 pub struct UnityShaders {
     index: Index,
+    /// `Library/OpenIDEA/delegates.json` of the last C# project, by (root, size, modified).
+    delegates: Option<((String, u64, Option<u64>), delegates::Index)>,
+}
+
+impl UnityShaders {
+    /// The delegate index the Unity package wrote into the document's project, re-read when it changes.
+    fn delegate_index(&mut self, doc_path: &str) -> Option<&delegates::Index> {
+        let project = host::project_of(doc_path)?;
+        let root = slashes(&project.root().ok()?);
+        let path = format!("{}/{}", root.trim_end_matches('/'), delegates::INDEX_PATH);
+        let stat = project.stat(&path).ok()?;
+        let key = (root, stat.size, stat.modified);
+        if self.delegates.as_ref().is_none_or(|(k, _)| *k != key) {
+            let parsed = delegates::Index::parse(&project.read_file(&path).ok()?)?;
+            self.delegates = Some((key, parsed));
+        }
+        self.delegates.as_ref().map(|(_, i)| i)
+    }
 }
 
 impl Plugin for UnityShaders {
@@ -96,6 +118,16 @@ fn with_doc<R>(index: &mut Index, doc: &Document, f: impl FnOnce(&Doc, &mut Inde
 
 impl Providers for UnityShaders {
     fn completion(&mut self, doc: &Document, at: Position, _trigger: Option<&str>) -> Vec<CompletionItem> {
+        if doc.language == "csharp" {
+            let mut items = csharp::completion(&doc.text, at);
+            if let Some(offset) = openidea_plugin::text::offset(&doc.text, at) {
+                let (word, _) = features::word_at(&doc.text, offset);
+                if let Some(index) = self.delegate_index(&doc.path) {
+                    items.extend(delegates::completion(&doc.text, word.start, index));
+                }
+            }
+            return items;
+        }
         with_doc(&mut self.index, doc, |d, idx, ctx| features::completion(d, at, idx, ctx))
     }
 
