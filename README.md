@@ -12,11 +12,24 @@ Unity에서 OpenIDEA를 외부 스크립트 에디터로 쓰게 해 주는 패�
 - OpenIDEA가 선택되어 있으면 `.sln` / `.csproj`를 생성·갱신합니다(Rider 패키지와 같은 옵션).
 - 스크립트 더블클릭, 콘솔 로그 클릭, **Assets > Open C# Project**를 OpenIDEA CLI로 전달합니다.
   `openidea --cli <프로젝트 폴더> --line <n> --column <n> <파일>`
+- `.shader` `.hlsl` `.hlsli` `.cginc` `.compute` 같은 셰이더 파일도 OpenIDEA로 엽니다.
 - 프로젝트의 `.openidea/settings.toml`에 **"Unity Assets"** Scope(Assets·Packages만, `.meta` 제외)를 한 번 넣습니다.
   OpenIDEA의 기본 "Unity" 보기는 프로젝트 루트 전체를 보여 주므로, Rider의 Unity Explorer처럼 보려면
   프로젝트 창 왼쪽 위 보기 선택에서 **Unity Assets**를 고릅니다. OpenIDEA는 이 파일을 실행 중에 다시 읽지 않으니
   처음 추가된 뒤에는 OpenIDEA에서 프로젝트를 다시 열어야 목록에 나옵니다.
   OpenIDEA에서 지운 뒤에는 다시 넣지 않으며, Preferences > External Tools의 **Add 'Unity Assets' scope** 버튼으로 다시 넣을 수 있습니다.
+
+## ShaderLab / HLSL (OpenIDEA 플러그인)
+패키지에는 OpenIDEA 플러그인 **Unity Shaders**(`OpenIDEAPlugin~/`, Unity는 `~` 폴더를 무시함)가 들어 있습니다.
+OpenIDEA를 외부 에디터로 고르면 이 플러그인 폴더를 OpenIDEA의 `links.json`에 한 번 연결합니다(패키지가 업데이트되면 새 경로로 옮김).
+처음 한 번은 OpenIDEA **Settings › Plugins › Installed › Unity Shaders**에서 실행을 허용해야 합니다.
+
+- `.shader`(ShaderLab), `.hlsl` `.hlsli` `.cginc` `.compute` 인식과 하이라이트(`HLSLPROGRAM`/`CGPROGRAM` 블록 포함)
+- 구조 보기·브레드크럼, 접기, 자동완성, 호버(HLSL 내장 함수, Unity/URP 셰이더 라이브러리)
+- 선언으로 이동: `#include "Packages/..."`를 `Library/PackageCache`까지 따라감
+- URP 셰이더 스니펫과 새 파일 템플릿
+
+**Preferences > External Tools**의 버튼으로 연결을 해제하거나 다시 연결할 수 있습니다. 자세한 내용은 [OpenIDEAPlugin~/README.md](OpenIDEAPlugin~/README.md)를 보세요.
 
 ## 설치
 Unity **Window > Package Manager > + > Install package from git URL...**에 아래 주소를 넣거나,
@@ -26,7 +39,7 @@ Unity **Window > Package Manager > + > Install package from git URL...**에 아�
 "com.openidea.ide.unity": "https://github.com/NK-Studio/OpenIDEA-Unity.git"
 ```
 
-특정 버전에 고정하려면 주소 끝에 `#v0.2.0`처럼 태그를 붙입니다. 로컬에서 고쳐 쓰려면 `file:<경로>`로 지정합니다.
+특정 버전에 고정하려면 주소 끝에 `#v0.3.0`처럼 태그를 붙입니다. 로컬에서 고쳐 쓰려면 `file:<경로>`로 지정합니다.
 
 그다음 **Preferences > External Tools > External Script Editor**에서 `OpenIDEA x.y.z`를 고릅니다.
 

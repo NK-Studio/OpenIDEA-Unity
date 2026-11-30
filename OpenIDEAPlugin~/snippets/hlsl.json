@@ -1,0 +1,47 @@
+{
+  "Include guard": {
+    "prefix": ["guard", "ifndef"],
+    "description": "#ifndef include guard",
+    "body": ["#ifndef ${1:MY_FILE}_INCLUDED", "#define ${1:MY_FILE}_INCLUDED", "", "$0", "", "#endif"]
+  },
+  "UnityPerMaterial cbuffer": {
+    "prefix": ["cbuffer", "perMaterial"],
+    "description": "SRP Batcher compatible material constant buffer",
+    "body": ["CBUFFER_START(UnityPerMaterial)", "    $0", "CBUFFER_END"]
+  },
+  "Texture and sampler": {
+    "prefix": ["tex2d", "texture"],
+    "description": "TEXTURE2D + SAMPLER declaration",
+    "body": ["TEXTURE2D(${1:_BaseMap});", "SAMPLER(sampler${1:_BaseMap});"]
+  },
+  "Sample texture": {
+    "prefix": ["sample", "SAMPLE"],
+    "description": "SAMPLE_TEXTURE2D",
+    "body": ["SAMPLE_TEXTURE2D(${1:_BaseMap}, sampler${1:_BaseMap}, ${2:input.uv})"]
+  },
+  "Attributes struct": {
+    "prefix": "attributes",
+    "description": "Vertex input struct",
+    "body": ["struct Attributes", "{", "    float4 positionOS : POSITION;", "    float3 normalOS : NORMAL;", "    float2 uv : TEXCOORD0;", "    UNITY_VERTEX_INPUT_INSTANCE_ID", "};"]
+  },
+  "Varyings struct": {
+    "prefix": "varyings",
+    "description": "Vertex output / fragment input struct",
+    "body": ["struct Varyings", "{", "    float4 positionCS : SV_POSITION;", "    float2 uv : TEXCOORD0;", "    float3 normalWS : TEXCOORD1;", "    UNITY_VERTEX_INPUT_INSTANCE_ID", "};"]
+  },
+  "Vertex function": {
+    "prefix": "vert",
+    "description": "URP vertex function",
+    "body": ["Varyings vert(Attributes input)", "{", "    Varyings output = (Varyings)0;", "    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);", "    $0", "    return output;", "}"]
+  },
+  "Fragment function": {
+    "prefix": "frag",
+    "description": "URP fragment function",
+    "body": ["half4 frag(Varyings input) : SV_Target", "{", "    $0", "    return half4(1, 1, 1, 1);", "}"]
+  },
+  "Compute kernel": {
+    "prefix": "kernel",
+    "description": "Compute shader kernel",
+    "body": ["#pragma kernel ${1:CSMain}", "", "RWTexture2D<float4> ${2:Result};", "", "[numthreads(8, 8, 1)]", "void ${1:CSMain}(uint3 id : SV_DispatchThreadID)", "{", "    $0", "}"]
+  }
+}

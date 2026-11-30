@@ -1,0 +1,7 @@
+id = "hlsl"
+name = "HLSL"
+extensions = ["hlsl", "hlsli", "cginc", "compute", "raytrace", "fx", "fxh"]
+line-comment = "//"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 4, insert-spaces = true }
+ui-mode = "C"

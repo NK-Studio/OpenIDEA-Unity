@@ -32,6 +32,7 @@ namespace Packages.OpenIdea.Editor.ProjectGeneration
         { ".compute", ScriptingLanguage.None },
         { ".cginc", ScriptingLanguage.None },
         { ".hlsl", ScriptingLanguage.None },
+        { ".hlsli", ScriptingLanguage.None },
         { ".glslinc", ScriptingLanguage.None },
         { ".template", ScriptingLanguage.None },
         { ".raytrace", ScriptingLanguage.None },

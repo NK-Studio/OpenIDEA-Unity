@@ -1,0 +1,98 @@
+{
+  "URP Unlit Shader": {
+    "prefix": ["shader", "urpunlit"],
+    "description": "URP unlit shader with a base map and color",
+    "body": [
+      "Shader \"${1:Custom/NewUnlit}\"",
+      "{",
+      "    Properties",
+      "    {",
+      "        [MainTexture] _BaseMap (\"Base Map\", 2D) = \"white\" {}",
+      "        [MainColor] _BaseColor (\"Base Color\", Color) = (1, 1, 1, 1)",
+      "    }",
+      "    SubShader",
+      "    {",
+      "        Tags { \"RenderType\" = \"Opaque\" \"RenderPipeline\" = \"UniversalPipeline\" }",
+      "        Pass",
+      "        {",
+      "            Name \"Forward\"",
+      "            Tags { \"LightMode\" = \"UniversalForward\" }",
+      "            HLSLPROGRAM",
+      "            #pragma vertex vert",
+      "            #pragma fragment frag",
+      "            #include \"Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl\"",
+      "",
+      "            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };",
+      "            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };",
+      "",
+      "            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);",
+      "            CBUFFER_START(UnityPerMaterial)",
+      "                float4 _BaseMap_ST;",
+      "                half4 _BaseColor;",
+      "            CBUFFER_END",
+      "",
+      "            Varyings vert(Attributes input)",
+      "            {",
+      "                Varyings output;",
+      "                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);",
+      "                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);",
+      "                return output;",
+      "            }",
+      "",
+      "            half4 frag(Varyings input) : SV_Target",
+      "            {",
+      "                return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;$0",
+      "            }",
+      "            ENDHLSL",
+      "        }",
+      "    }",
+      "}"
+    ]
+  },
+  "Pass": {
+    "prefix": "pass",
+    "description": "A URP pass with an HLSL program",
+    "body": [
+      "Pass",
+      "{",
+      "    Name \"${1:Forward}\"",
+      "    Tags { \"LightMode\" = \"${2:UniversalForward}\" }",
+      "    HLSLPROGRAM",
+      "    #pragma vertex vert",
+      "    #pragma fragment frag",
+      "    $0",
+      "    ENDHLSL",
+      "}"
+    ]
+  },
+  "HLSLPROGRAM block": {
+    "prefix": ["hlslprogram", "hlsl"],
+    "description": "HLSLPROGRAM ... ENDHLSL",
+    "body": ["HLSLPROGRAM", "$0", "ENDHLSL"]
+  },
+  "Texture property": {
+    "prefix": ["prop2d", "texprop"],
+    "description": "2D texture property",
+    "body": ["${1:_MainTex} (\"${2:Texture}\", 2D) = \"${3:white}\" {}"]
+  },
+  "Color property": {
+    "prefix": ["propcolor"],
+    "description": "Color property",
+    "body": ["${1:_Color} (\"${2:Color}\", Color) = (${3:1, 1, 1, 1})"]
+  },
+  "Range property": {
+    "prefix": ["proprange"],
+    "description": "Float slider property",
+    "body": ["${1:_Value} (\"${2:Value}\", Range(${3:0}, ${4:1})) = ${5:0.5}"]
+  },
+  "Stencil": {
+    "prefix": "stencil",
+    "description": "Stencil block",
+    "body": ["Stencil", "{", "    Ref ${1:1}", "    Comp ${2:Always}", "    Pass ${3:Replace}", "}"]
+  },
+  "Transparent blending": {
+    "prefix": "blendalpha",
+    "description": "Alpha blending render state",
+    "body": ["Blend SrcAlpha OneMinusSrcAlpha", "ZWrite Off"]
+  }
+}

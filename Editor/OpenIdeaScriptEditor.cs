@@ -91,6 +91,7 @@ namespace Packages.OpenIdea.Editor
         s_ProjectGeneration.Sync();
 
       OpenIdeaProjectSettings.EnsureUnityAssetsScopeOnce(ProjectDirectory);
+      OpenIdeaShaderPlugin.EnsureLinked();
     }
 
     private static string ProjectDirectory => ((ProjectGeneration.ProjectGeneration)s_ProjectGeneration).ProjectDirectory;
@@ -138,6 +139,9 @@ namespace Packages.OpenIdea.Editor
           : $"[OpenIDEA] '{OpenIdeaProjectSettings.ScopeName}' scope already exists in .openidea/settings.toml.");
       }
       EditorGUI.indentLevel--;
+
+      EditorGUILayout.Space();
+      OpenIdeaShaderPlugin.OnGUI();
     }
 
     private static void SettingsButton(ProjectGenerationFlag preference, string guiMessage, string toolTip)

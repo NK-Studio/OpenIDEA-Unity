@@ -1,0 +1,47 @@
+id = "nk-studio.unity-shaders"
+name = "Unity Shaders"
+version = "0.1.0"
+description = "ShaderLab and HLSL for Unity projects: highlighting (including HLSLPROGRAM / CGPROGRAM blocks), structure view, folding, completion and hover for HLSL intrinsics and Unity / URP shader library functions, go to declaration across #include files (Packages/... resolved through Library/PackageCache) and clickable includes."
+authors = ["NK-Studio"]
+homepage = "https://github.com/NK-Studio/OpenIDEA-Unity"
+license = "MIT"
+change-notes = "0.1.0 — first release: .shader (ShaderLab) and .hlsl / .hlsli / .cginc / .compute detection, highlighting, structure, folding, completion, hover, declarations and include links."
+categories = ["languages", "frameworks"]
+engines.openidea = "^1.4"
+wasm = "dist/plugin.wasm"
+activation = ["on-language:shaderlab", "on-language:hlsl"]
+
+[capabilities]
+# Reading #include files (inside the project, including Library/PackageCache) for
+# declarations, completion and include links. Refusing it keeps per-file features.
+optional = ["project.read"]
+
+[[contributes.languages]]
+path = "languages/shaderlab.toml"
+
+[[contributes.languages]]
+path = "languages/hlsl.toml"
+
+[[contributes.providers]]
+kinds = ["completion", "definition", "hover", "document-links"]
+languages = ["shaderlab", "hlsl"]
+
+[[contributes.snippets]]
+language = "shaderlab"
+path = "snippets/shaderlab.json"
+
+[[contributes.snippets]]
+language = "hlsl"
+path = "snippets/hlsl.json"
+
+[[contributes.fileTemplates]]
+id = "urp-unlit-shader"
+name = "Unity URP Unlit Shader"
+extension = "shader"
+path = "templates/urp-unlit.shader"
+
+[[contributes.fileTemplates]]
+id = "hlsl-include"
+name = "Unity HLSL Include"
+extension = "hlsl"
+path = "templates/include.hlsl"
