@@ -53,7 +53,7 @@ Unity **Window > Package Manager > + > Install package from git URL...**에 아�
 "com.openidea.ide.unity": "https://github.com/NK-Studio/OpenIDEA-Unity.git"
 ```
 
-특정 버전에 고정하려면 주소 끝에 `#v0.3.0`처럼 태그를 붙입니다. 로컬에서 고쳐 쓰려면 `file:<경로>`로 지정합니다.
+특정 버전에 고정하려면 주소 끝에 `#v0.4.0`처럼 태그를 붙입니다. 로컬에서 고쳐 쓰려면 `file:<경로>`로 지정합니다.
 
 그다음 **Preferences > External Tools > External Script Editor**에서 `OpenIDEA x.y.z`를 고릅니다.
 

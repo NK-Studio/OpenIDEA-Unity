@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-01
 - `.csproj`를 SDK 형식(`Microsoft.NET.Sdk`, com.unity.ide.visualstudio가 VS Code용으로 만드는 것과 같은 형식)으로 생성. 마이크로소프트 Roslyn 언어 서버(roslyn-language-server)는 예전 .NET Framework 형식을 macOS·Linux에서 Mono MSBuild로만 읽어 Unity 프로젝트를 불러오지 못했음. csharp-ls도 SDK 형식을 그대로 읽음(.NET SDK 필요).
 - C#: 델리게이트를 받는 자리(`renderer.RegisterUIReloadCallback(|)`, `button.clicked += |`)에서 람다·같은 개수의 매개변수를 받는 메서드·새 메서드 자동완성. Unity 패키지가 리플렉션으로 `Library/OpenIDEA/delegates.json`을 만들고(어셈블리가 바뀔 때만, 백그라운드), 플러그인이 메서드 이름으로 찾음.
 - C#: Unity 이벤트 함수 항목을 `OnTriggerEnter(Collider other)`처럼 매개변수와 함께 보여 주고, 같은 이름의 클래스(Visual Scripting 노드 등)보다 위에 정렬.

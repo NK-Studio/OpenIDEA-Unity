@@ -2,7 +2,7 @@
   "name": "com.openidea.ide.unity",
   "displayName": "OpenIDEA Editor",
   "description": "Unity에서 OpenIDEA를 외부 스크립트 에디터로 쓰게 해 줍니다. OpenIDEA 설치를 찾아 External Script Editor 목록에 올리고, .sln/.csproj를 생성하며, 스크립트·셰이더·콘솔 로그를 OpenIDEA의 해당 줄로 엽니다. ShaderLab/HLSL용 OpenIDEA 플러그인(Unity Shaders)을 함께 제공합니다. com.unity.ide.rider의 프로젝트 생성 코드를 기반으로 합니다.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "unity": "2021.3",
   "keywords": [
     "ide",
